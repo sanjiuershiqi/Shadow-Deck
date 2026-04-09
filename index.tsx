@@ -54,11 +54,12 @@ interface Enemy extends Entity {
 }
 
 interface GameEvent {
-  title: string;
-  description: string;
+  id: string;
+  title?: string;
+  description?: string;
   effectType: "HEAL" | "DAMAGE" | "GOLD";
   value: number;
-  buttonText: string;
+  buttonText?: string;
 }
 
 interface GameState {
@@ -477,7 +478,8 @@ const App = () => {
                 entity={gameState.enemy} 
                 isPlayer={false} 
                 intent={gameState.enemy.intent} 
-                name={gameState.enemy.name}
+                name={gameState.enemy.name || (gameState.enemy as any).id}
+                lang={lang}
               />
             )}
           </div>
@@ -493,6 +495,7 @@ const App = () => {
                 isAI={p.isAI}
                 isCurrentTurn={gameState.currentPlayerIndex === index}
                 dead={p.currentHp <= 0}
+                lang={lang}
               />
             ))}
           </div>
@@ -610,15 +613,15 @@ const App = () => {
                {gameState.currentEvent.effectType === "DAMAGE" && <Skull size={48} className="text-red-400" />}
                {gameState.currentEvent.effectType === "GOLD" && <span className="text-4xl">💰</span>}
              </div>
-             <h2 className="text-4xl font-fantasy mb-6 text-purple-200">{eventData.title}</h2>
+             <h2 className="text-4xl font-fantasy mb-6 text-purple-200">{eventData.title || gameState.currentEvent.title}</h2>
              <p className="text-xl text-slate-300 leading-relaxed mb-8 font-serif italic">
-               "{eventData.description}"
+               "{eventData.description || gameState.currentEvent.description}"
              </p>
              <button 
                onClick={() => socket?.emit("continueEvent", gameState.id)}
                className="px-12 py-3 bg-slate-800 hover:bg-slate-700 border border-slate-600 hover:border-purple-400 rounded transition-all font-fantasy tracking-widest text-lg group"
              >
-               <span className="group-hover:text-purple-200 transition-colors">{eventData.buttonText}</span>
+               <span className="group-hover:text-purple-200 transition-colors">{eventData.buttonText || gameState.currentEvent.buttonText}</span>
              </button>
           </div>
         )}
