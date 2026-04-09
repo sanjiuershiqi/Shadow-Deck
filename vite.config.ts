@@ -8,6 +8,12 @@ export default defineConfig(({ mode }) => {
       server: {
         port: 3000,
         host: '0.0.0.0',
+        proxy: {
+          '/socket.io': {
+            target: 'http://localhost:3001',
+            ws: true
+          }
+        }
       },
       plugins: [react()],
       define: {
