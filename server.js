@@ -40,7 +40,6 @@ const getRoom = (roomId) => {
       players: [],
       phase: 'LOBBY', // LOBBY, MAP, BATTLE, EVENT, REWARD, GAME_OVER, VICTORY
       floor: 1,
-      messages: [],
       enemy: null,
       turn: 0,
       currentPlayerIndex: 0,
@@ -55,11 +54,6 @@ const broadcastState = (roomId) => {
   if (rooms[roomId]) {
     io.to(roomId).emit('gameState', rooms[roomId]);
   }
-};
-
-const logMessage = (room, msg) => {
-  room.messages = [msg, ...room.messages].slice(0, 5);
-  broadcastState(room.id);
 };
 
 const drawCards = (player, count) => {
@@ -118,9 +112,9 @@ const startBattle = (room) => {
   }
   
   room.phase = 'BATTLE';
-  logMessage(room, `Battle started against ${room.enemy.name}!`);
   
   checkAITurn(room);
+  broadcastState(room.id);
 };
 
 const pickEnemyIntent = (enemy, floor) => {
@@ -188,16 +182,12 @@ const executeEnemyTurn = (room) => {
     const hpDamage = Math.max(0, damage - blockBlocked);
     
     target.currentHp = Math.max(0, target.currentHp - hpDamage);
-    logMessage(room, `${enemy.name} attacks ${target.name} for ${hpDamage} damage!`);
     
     if (target.currentHp <= 0) {
-      logMessage(room, `${target.name} has fallen!`);
     }
   } else if (enemy.intent === "DEFEND") {
     enemy.block += enemy.intentValue;
-    logMessage(room, `${enemy.name} gains ${enemy.intentValue} block.`);
   } else if (enemy.intent === "BUFF") {
-    logMessage(room, `${enemy.name} buffs itself.`);
   }
 
   setTimeout(() => {
@@ -271,8 +261,6 @@ const playCard = (room, playerId, cardInstanceId) => {
     player.discard.push(card);
   }
 
-  logMessage(room, `${player.name} plays ${card.name}.`);
-
   if (card.type === "ATTACK" && room.enemy) {
     let damage = card.value;
     if (room.enemy.vulnerable > 0) damage = Math.floor(damage * 1.5);
@@ -288,7 +276,6 @@ const playCard = (room, playerId, cardInstanceId) => {
     }
 
     if (room.enemy.currentHp <= 0) {
-      logMessage(room, `${room.enemy.name} defeated!`);
       setTimeout(() => {
         room.phase = 'REWARD';
         room.rewardCards = CARD_POOL.sort(() => 0.5 - Math.random()).slice(0, 3);
@@ -316,7 +303,6 @@ const handleDisconnect = (socket) => {
     const player = room.players.find(p => p.id === socket.id);
     if (player) {
       player.isAI = true;
-      logMessage(room, `${player.name} disconnected. AI took over.`);
       broadcastState(roomId);
       
       // If it's this player's turn, trigger AI
@@ -339,11 +325,9 @@ io.on('connection', (socket) => {
     if (existingPlayer) {
       existingPlayer.id = socket.id; // update ID
       existingPlayer.isAI = false;
-      logMessage(room, `${playerName} reconnected!`);
     } else if (room.players.length < 4 && room.phase === 'LOBBY') {
       const newPlayer = createPlayer(socket.id, playerName);
       room.players.push(newPlayer);
-      logMessage(room, `${playerName} joined the room.`);
     } else {
       socket.emit('error', 'Room full or game already started');
       return;
@@ -358,7 +342,6 @@ io.on('connection', (socket) => {
         const aiPlayer = createPlayer(generateUUID(), `AI Bot ${room.players.length + 1}`, true);
         room.players.push(aiPlayer);
       }
-      logMessage(room, `Room filled with AI bots.`);
       broadcastState(roomId);
     }
   });
@@ -367,7 +350,6 @@ io.on('connection', (socket) => {
     const room = getRoom(roomId);
     if (room && room.phase === 'LOBBY') {
       room.phase = 'MAP';
-      logMessage(room, `Game started!`);
       broadcastState(roomId);
     }
   });
@@ -464,7 +446,6 @@ io.on('connection', (socket) => {
       const player = room.players.find(p => p.id === socket.id);
       if (player) {
         player.isAI = true;
-        logMessage(room, `${player.name} quit the game. AI took over.`);
         broadcastState(roomId);
         if (room.phase === 'BATTLE' && room.players[room.currentPlayerIndex] === player) {
           checkAITurn(room);

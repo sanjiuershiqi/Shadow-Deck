@@ -4,8 +4,9 @@ import { io, Socket } from "socket.io-client";
 import { 
   Sword, Shield, Heart, Zap, Sparkles, Skull, 
   Map as MapIcon, RotateCcw, Play, Hand, Search, 
-  Flame, HelpCircle, Ban, Send, UserX, UserCheck
+  Flame, HelpCircle, Ban, Send, UserX, UserCheck, Languages
 } from "lucide-react";
+import { i18n } from "./i18n";
 
 // --- Configuration & Types ---
 type CardType = "ATTACK" | "SKILL" | "POWER";
@@ -65,7 +66,6 @@ interface GameState {
   players: Player[];
   phase: GamePhase;
   floor: number;
-  messages: string[];
   enemy: Enemy | null;
   turn: number;
   currentPlayerIndex: number;
@@ -85,7 +85,7 @@ const generateUUID = () => Math.random().toString(36).substring(2, 9);
 
 // --- Components ---
 
-const CardComponent: React.FC<{ card: Card, onClick: () => void, disabled: boolean, playable: boolean }> = ({ card, onClick, disabled, playable }) => {
+const CardComponent: React.FC<{ card: Card, onClick: () => void, disabled: boolean, playable: boolean, lang: 'en'|'zh' }> = ({ card, onClick, disabled, playable, lang }) => {
   const getBorderColor = () => {
     switch (card.rarity) {
       case "LEGENDARY": return "border-yellow-400 shadow-yellow-500/50";
@@ -101,6 +101,8 @@ const CardComponent: React.FC<{ card: Card, onClick: () => void, disabled: boole
   };
 
   const Icon = card.type === "ATTACK" ? Sword : (card.type === "SKILL" ? Shield : Zap);
+  
+  const cardData = i18n[lang].cards[card.id as keyof typeof i18n['en']['cards']] || { name: card.id, description: '' };
 
   return (
     <div
@@ -115,13 +117,13 @@ const CardComponent: React.FC<{ card: Card, onClick: () => void, disabled: boole
         {card.cost}
       </div>
       <div className="text-center font-fantasy font-bold text-sm mt-3 text-slate-100 mb-1 flex items-center justify-center uppercase tracking-wide text-shadow-sm">
-        {card.name}
+        {cardData.name}
       </div>
       <div className="flex-1 flex items-center justify-center my-1 bg-black/40 rounded-lg border border-white/5 relative overflow-hidden group shadow-inner">
          <Icon size={56} className="text-white/80 drop-shadow-[0_0_10px_rgba(255,255,255,0.3)] group-hover:scale-110 transition-transform duration-500" />
       </div>
       <div className="text-center text-xs text-slate-200 font-medium leading-relaxed h-14 flex items-center justify-center px-1">
-        {card.description}
+        {cardData.description}
       </div>
       <div className="mt-1 flex justify-between items-center text-[9px] text-slate-500 uppercase font-bold">
         <span>{card.type}</span>
@@ -131,8 +133,13 @@ const CardComponent: React.FC<{ card: Card, onClick: () => void, disabled: boole
   );
 };
 
-const EntityDisplay = ({ entity, isPlayer, intent, name, isAI, isCurrentTurn, dead }: { entity: Entity, isPlayer: boolean, intent?: EnemyIntentType, name: string, isAI?: boolean, isCurrentTurn?: boolean, dead?: boolean }) => {
+const EntityDisplay = ({ entity, isPlayer, intent, name, isAI, isCurrentTurn, dead, lang }: { entity: Entity, isPlayer: boolean, intent?: EnemyIntentType, name: string, isAI?: boolean, isCurrentTurn?: boolean, dead?: boolean, lang: 'en'|'zh' }) => {
   const hpPercent = Math.max(0, (entity.currentHp / entity.maxHp) * 100);
+  
+  let displayName = name;
+  if (!isPlayer) {
+    displayName = i18n[lang].enemies[(entity as any).id as keyof typeof i18n['en']['enemies']] || name;
+  }
   
   return (
     <div className={`flex flex-col items-center w-48 relative transition-transform ${dead ? 'opacity-40 grayscale' : ''} ${isCurrentTurn ? 'scale-110 drop-shadow-[0_0_15px_rgba(255,255,255,0.5)]' : ''}`}>
@@ -176,7 +183,7 @@ const EntityDisplay = ({ entity, isPlayer, intent, name, isAI, isCurrentTurn, de
       </div>
       
       <div className="mt-2 font-fantasy text-xl font-bold text-slate-200 tracking-wide text-shadow flex items-center gap-2">
-        {name} {isAI && <span className="text-xs bg-slate-700 text-slate-300 px-1 rounded">AI</span>}
+        {displayName} {isAI && <span className="text-xs bg-slate-700 text-slate-300 px-1 rounded">AI</span>}
       </div>
     </div>
   );
@@ -194,6 +201,9 @@ const App = () => {
   const [chatMessages, setChatMessages] = useState<{sender: string, message: string}[]>([]);
   const [chatInput, setChatInput] = useState("");
   const [showChat, setShowChat] = useState(true);
+  const [lang, setLang] = useState<'en'|'zh'>('en');
+  
+  const t = i18n[lang].ui;
 
   useEffect(() => {
     const newSocket = io();
@@ -241,34 +251,39 @@ const App = () => {
     return (
       <div className="flex flex-col items-center justify-center h-full text-slate-100 bg-black/90 z-50">
         <h1 className="text-7xl font-fantasy font-black mb-12 text-transparent bg-clip-text bg-gradient-to-b from-red-500 to-slate-900 drop-shadow-[0_0_15px_rgba(239,68,68,0.5)]">
-          SHADOW DECK CO-OP
+          {t.appTitle}
         </h1>
         <div className="bg-slate-900 p-8 rounded-xl border border-slate-700 w-96 shadow-2xl flex flex-col gap-6">
           <div>
-            <label className="block text-slate-400 text-sm mb-2 uppercase tracking-wider">Player Name</label>
+            <label className="block text-slate-400 text-sm mb-2 uppercase tracking-wider">{t.playerName}</label>
             <input 
               type="text" 
               value={nameInput} 
               onChange={e => setNameInput(e.target.value)}
               className="w-full bg-slate-950 border border-slate-700 rounded px-4 py-2 text-white focus:outline-none focus:border-red-500 transition-colors"
-              placeholder="Enter your name"
             />
           </div>
           <div>
-            <label className="block text-slate-400 text-sm mb-2 uppercase tracking-wider">Room ID</label>
+            <label className="block text-slate-400 text-sm mb-2 uppercase tracking-wider">{t.roomID}</label>
             <input 
               type="text" 
               value={roomInput} 
               onChange={e => setRoomInput(e.target.value)}
               className="w-full bg-slate-950 border border-slate-700 rounded px-4 py-2 text-white focus:outline-none focus:border-red-500 transition-colors"
-              placeholder="e.g. room1"
             />
           </div>
           <button 
             onClick={handleJoin}
             className="w-full bg-red-900 hover:bg-red-800 text-white font-bold py-3 rounded tracking-widest border border-red-500 transition-colors mt-4"
           >
-            JOIN GAME
+            {t.joinGame}
+          </button>
+          
+          <button 
+            onClick={() => setLang(l => l === 'en' ? 'zh' : 'en')}
+            className="text-slate-400 text-sm hover:text-white transition-colors flex items-center justify-center gap-2 mt-2"
+          >
+            <Languages size={14} /> {lang === 'en' ? '中文' : 'English'}
           </button>
         </div>
       </div>
@@ -282,7 +297,7 @@ const App = () => {
   const handlePlayCard = (card: Card) => {
     if (!isMyTurn || !socket) return;
     if (me.energy < card.cost) {
-      addFloatingText("No Energy!", 30, 70, "text-red-500");
+      addFloatingText(t.noEnergy, 30, 70, "text-red-500");
       return;
     }
     socket.emit("playCard", { roomId: gameState.id, cardInstanceId: card.instanceId });
@@ -301,7 +316,7 @@ const App = () => {
         className="h-12 bg-slate-800 flex items-center justify-between px-4 cursor-pointer"
         onClick={() => setShowChat(!showChat)}
       >
-        <span className="font-bold text-slate-300">Team Chat</span>
+        <span className="font-bold text-slate-300">{t.teamChat}</span>
         <Send size={16} className="text-slate-400" />
       </div>
       <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-2">
@@ -318,9 +333,9 @@ const App = () => {
           value={chatInput}
           onChange={e => setChatInput(e.target.value)}
           className="flex-1 bg-slate-950 border border-slate-700 rounded px-2 py-1 text-sm text-white focus:outline-none"
-          placeholder="Message..."
+          placeholder={t.message}
         />
-        <button type="submit" className="bg-slate-700 px-3 rounded text-sm hover:bg-slate-600">Send</button>
+        <button type="submit" className="bg-slate-700 px-3 rounded text-sm hover:bg-slate-600">{t.send}</button>
       </form>
     </div>
   );
@@ -343,13 +358,19 @@ const App = () => {
         )}
       </div>
       <div className="font-fantasy tracking-[0.2em] text-slate-500 text-xl flex items-center gap-4">
-        FLOOR {gameState.floor}
+        {t.floor} {gameState.floor}
         <button 
           onClick={() => socket?.emit("quitGame", gameState.id)}
           className="ml-4 text-sm bg-red-900/50 hover:bg-red-800/80 px-3 py-1 rounded border border-red-700/50 flex items-center gap-2"
           title="Quit Game (AI will take over)"
         >
-          <UserX size={16} /> Quit
+          <UserX size={16} /> {t.quit}
+        </button>
+        <button 
+          onClick={() => setLang(l => l === 'en' ? 'zh' : 'en')}
+          className="ml-2 text-sm bg-slate-800/80 hover:bg-slate-700 px-3 py-1 rounded border border-slate-600/50 flex items-center gap-2"
+        >
+          <Languages size={16} /> {lang.toUpperCase()}
         </button>
       </div>
     </div>
@@ -360,21 +381,21 @@ const App = () => {
       <div className="flex flex-col items-center justify-center h-full text-slate-100 bg-black/90 z-50 relative">
         <h1 className="text-6xl font-fantasy font-black mb-8 text-white">ROOM: {gameState.id}</h1>
         <div className="bg-slate-900 p-8 rounded-xl border border-slate-700 w-[500px] shadow-2xl mb-8">
-          <h2 className="text-xl font-bold mb-6 text-slate-300 border-b border-slate-700 pb-2">Players ({gameState.players.length}/4)</h2>
+          <h2 className="text-xl font-bold mb-6 text-slate-300 border-b border-slate-700 pb-2">{t.players} ({gameState.players.length}/4)</h2>
           <div className="flex flex-col gap-4 mb-6">
             {gameState.players.map((p, i) => (
               <div key={p.id} className="flex items-center justify-between bg-slate-800 p-3 rounded border border-slate-600">
                 <span className="font-bold flex items-center gap-2">
-                  {p.id === socket?.id ? <span className="text-green-400">(You)</span> : null}
+                  {p.id === socket?.id ? <span className="text-green-400">({t.you})</span> : null}
                   {p.name} 
                   {p.isAI && <span className="bg-slate-600 text-xs px-2 py-0.5 rounded text-slate-300">AI</span>}
                 </span>
-                <span className="text-slate-400 text-sm">Ready</span>
+                <span className="text-slate-400 text-sm">{t.ready}</span>
               </div>
             ))}
             {[...Array(4 - gameState.players.length)].map((_, i) => (
               <div key={i} className="flex items-center justify-center bg-slate-950 p-3 rounded border border-slate-800 border-dashed text-slate-600">
-                Waiting for player...
+                {t.waiting}
               </div>
             ))}
           </div>
@@ -384,13 +405,13 @@ const App = () => {
               disabled={gameState.players.length >= 4}
               className="flex-1 bg-slate-700 hover:bg-slate-600 text-white font-bold py-2 rounded transition-colors disabled:opacity-50"
             >
-              Fill with AI
+              {t.fillAI}
             </button>
             <button 
               onClick={() => socket?.emit("startGame", gameState.id)}
               className="flex-1 bg-green-700 hover:bg-green-600 text-white font-bold py-2 rounded transition-colors"
             >
-              Start Game
+              {t.startGame}
             </button>
           </div>
         </div>
@@ -405,7 +426,7 @@ const App = () => {
         <TopBar />
         <div className="bg-slate-950/90 p-12 rounded-lg border border-slate-800 shadow-2xl max-w-2xl w-full text-center relative overflow-hidden mt-16">
           <h2 className="text-4xl font-fantasy mb-12 text-slate-200 tracking-widest">
-            FLOOR <span className="text-red-500">{gameState.floor}</span>
+            {t.floor} <span className="text-red-500">{gameState.floor}</span>
           </h2>
           <div className="grid grid-cols-2 gap-8 mb-12">
             <button 
@@ -415,7 +436,7 @@ const App = () => {
               <div className="p-5 rounded-full bg-black/40 group-hover:scale-110 transition-transform border border-slate-700 group-hover:border-red-500/50">
                  <Sword size={48} className="text-slate-400 group-hover:text-red-500 transition-colors" />
               </div>
-              <span className="font-fantasy text-2xl text-slate-300 group-hover:text-red-100">BATTLE</span>
+              <span className="font-fantasy text-2xl text-slate-300 group-hover:text-red-100">{t.battle}</span>
             </button>
             <button 
               onClick={() => socket?.emit("triggerEvent", gameState.id)}
@@ -424,7 +445,7 @@ const App = () => {
               <div className="p-5 rounded-full bg-black/40 group-hover:scale-110 transition-transform border border-slate-700 group-hover:border-purple-500/50">
                  <Search size={48} className="text-slate-400 group-hover:text-purple-500 transition-colors" />
               </div>
-              <span className="font-fantasy text-2xl text-slate-300 group-hover:text-purple-100">EVENT</span>
+              <span className="font-fantasy text-2xl text-slate-300 group-hover:text-purple-100">{t.event}</span>
             </button>
           </div>
         </div>
@@ -484,14 +505,14 @@ const App = () => {
             <div className="w-16 h-20 bg-slate-800 border-2 border-slate-600 rounded flex items-center justify-center text-xl shadow-lg">
                {me?.draw?.length || 0}
             </div>
-            <span className="text-[10px] uppercase tracking-widest">Draw</span>
+            <span className="text-[10px] uppercase tracking-widest">{t.draw}</span>
           </div>
 
           <div className="absolute bottom-6 right-10 text-slate-500 font-bold flex flex-col items-center gap-2 group cursor-help pointer-events-auto">
              <div className="w-16 h-20 bg-slate-800 border-2 border-slate-600 rounded flex items-center justify-center text-xl shadow-lg">
                 {me?.discard?.length || 0}
              </div>
-             <span className="text-[10px] uppercase tracking-widest">Discard</span>
+             <span className="text-[10px] uppercase tracking-widest">{t.discard}</span>
           </div>
 
           {/* Hand */}
@@ -518,6 +539,7 @@ const App = () => {
                      playable={isMyTurn && me.energy >= card.cost} 
                      disabled={!isMyTurn} 
                      onClick={() => handlePlayCard(card)} 
+                     lang={lang}
                    />
                  </div>
                );
@@ -535,7 +557,7 @@ const App = () => {
                  : "bg-slate-800 text-slate-500 border-slate-700 cursor-not-allowed grayscale"}
             `}
           >
-            {isMyTurn ? "End Turn" : "Wait Turn"}
+            {isMyTurn ? t.endTurn : t.waitTurn}
           </button>
 
           {/* Combat Log */}
@@ -555,7 +577,7 @@ const App = () => {
   if (gameState.phase === "REWARD") {
     return (
       <div className="flex flex-col items-center justify-center h-full bg-black/90 backdrop-blur-xl z-50 absolute inset-0">
-        <h2 className="text-5xl font-fantasy text-yellow-500 mb-12 drop-shadow-lg tracking-widest">CHOOSE REWARD</h2>
+        <h2 className="text-5xl font-fantasy text-yellow-500 mb-12 drop-shadow-lg tracking-widest">{t.chooseReward}</h2>
         <div className="flex gap-10 mb-16 perspective-[1000px]">
            {gameState.rewardCards.map((card, i) => (
              <div key={i} className="hover:scale-110 transition-transform duration-300">
@@ -564,36 +586,39 @@ const App = () => {
                     playable={true} 
                     disabled={false} 
                     onClick={() => socket?.emit("pickReward", { roomId: gameState.id, cardId: card.id })} 
+                    lang={lang}
                 />
              </div>
            ))}
         </div>
-        <button onClick={() => socket?.emit("skipReward", gameState.id)} className="text-slate-500 hover:text-white text-lg tracking-widest hover:underline">SKIP REWARD</button>
+        <button onClick={() => socket?.emit("skipReward", gameState.id)} className="text-slate-500 hover:text-white text-lg tracking-widest hover:underline">{t.skipReward}</button>
         <ChatBox />
       </div>
     );
   }
 
   if (gameState.phase === "EVENT") {
+    const eventData = gameState.currentEvent ? (i18n[lang].events[gameState.currentEvent.id as keyof typeof i18n['en']['events']] || gameState.currentEvent) : null;
+    
     return (
       <div className="flex flex-col items-center justify-center h-full text-slate-100 bg-black/80 backdrop-blur-md p-8 relative">
         <TopBar />
-        {gameState.currentEvent && (
+        {gameState.currentEvent && eventData && (
           <div className="max-w-xl w-full bg-slate-900 border border-slate-700 p-10 rounded shadow-2xl relative text-center flex flex-col items-center">
              <div className="mb-6 p-4 rounded-full bg-slate-800 border border-slate-600">
                {gameState.currentEvent.effectType === "HEAL" && <Heart size={48} className="text-green-400" />}
                {gameState.currentEvent.effectType === "DAMAGE" && <Skull size={48} className="text-red-400" />}
                {gameState.currentEvent.effectType === "GOLD" && <span className="text-4xl">💰</span>}
              </div>
-             <h2 className="text-4xl font-fantasy mb-6 text-purple-200">{gameState.currentEvent.title}</h2>
+             <h2 className="text-4xl font-fantasy mb-6 text-purple-200">{eventData.title}</h2>
              <p className="text-xl text-slate-300 leading-relaxed mb-8 font-serif italic">
-               "{gameState.currentEvent.description}"
+               "{eventData.description}"
              </p>
              <button 
                onClick={() => socket?.emit("continueEvent", gameState.id)}
                className="px-12 py-3 bg-slate-800 hover:bg-slate-700 border border-slate-600 hover:border-purple-400 rounded transition-all font-fantasy tracking-widest text-lg group"
              >
-               <span className="group-hover:text-purple-200 transition-colors">{gameState.currentEvent.buttonText}</span>
+               <span className="group-hover:text-purple-200 transition-colors">{eventData.buttonText}</span>
              </button>
           </div>
         )}
@@ -606,17 +631,17 @@ const App = () => {
     return (
       <div className="flex flex-col items-center justify-center h-full text-slate-100 bg-black/90 z-50">
         <h1 className={`text-7xl font-fantasy mb-8 ${gameState.phase === "VICTORY" ? "text-yellow-400 drop-shadow-[0_0_20px_rgba(250,204,21,0.5)]" : "text-red-700 drop-shadow-[0_0_20px_rgba(185,28,28,0.5)]"}`}>
-          {gameState.phase === "VICTORY" ? "VICTORY UNLOCKED" : "YOU DIED"}
+          {gameState.phase === "VICTORY" ? t.victory : t.youDied}
         </h1>
         <div className="bg-slate-900 p-8 rounded border border-slate-800 text-center mb-8 min-w-[300px]">
-           <p className="text-slate-400 uppercase tracking-widest text-sm mb-2">Floor Reached</p>
+           <p className="text-slate-400 uppercase tracking-widest text-sm mb-2">{t.floorReached}</p>
            <p className="text-6xl font-black text-white">{gameState.floor}</p>
         </div>
         <button 
           onClick={() => window.location.reload()}
           className="px-10 py-4 border border-slate-600 hover:bg-slate-800 rounded font-fantasy tracking-wider hover:border-white transition-all"
         >
-          PLAY AGAIN
+          {t.playAgain}
         </button>
       </div>
     );
